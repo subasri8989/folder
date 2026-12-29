@@ -47,10 +47,11 @@ let elapsedTime = 0;
 let bonusAwarded = false;
 const activatedAbilities = new Set();
 
-// Level 3 moving hazards that travel across the arena and damage the player
+// Level 3 moving hazards countered by specific zone abilities
 const hazards = [
-  { x: 180, y: 280, radius: 14, vx: 190, vy: 0, color: "#f43f5e", damage: 20 },
-  { x: 720, y: 415, radius: 14, vx: -170, vy: 0, color: "#f43f5e", damage: 20 },
+  { id: "speed-drone", counter: "crimson", label: "SPEED", x: 180, y: 265, radius: 14, vx: 210, vy: 0, color: "#ef4444", damage: 20 },
+  { id: "shield-orb", counter: "cobalt", label: "SHIELD", x: 720, y: 315, radius: 15, vx: -170, vy: 0, color: "#3b82f6", damage: 20 },
+  { id: "pulse-sweeper", counter: "emerald", label: "PULSE", x: 450, y: 415, radius: 14, vx: 140, vy: 0, color: "#22c55e", damage: 20 },
 ];
 
 function formatTime(seconds) {
@@ -335,10 +336,17 @@ function update(dt) {
     player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   }
 
-  // Update moving hazards and check collision with player
+  // Update moving hazards and check collision / zone-ability counters
   for (const hazard of hazards) {
-    hazard.x += hazard.vx * dt;
-    hazard.y += hazard.vy * dt;
+    // GREEN ZONE (PULSE REGEN) slows nearby pulse-counter hazards
+    const playerDist = Math.hypot(player.x - hazard.x, player.y - hazard.y);
+    const speedFactor =
+      player.activeAbility === "emerald" && hazard.counter === "emerald" && playerDist < 140
+        ? 0.35
+        : 1;
+
+    hazard.x += hazard.vx * speedFactor * dt;
+    hazard.y += hazard.vy * speedFactor * dt;
 
     if (hazard.x - hazard.radius < ARENA.padding) {
       hazard.x = ARENA.padding + hazard.radius;
@@ -357,13 +365,18 @@ function update(dt) {
         const nx = dx / dist;
         const ny = dy / dist;
 
-        // Knockback impulse
-        player.vx += nx * 240;
-        player.vy += ny * 240;
-
-        const shielded = player.activeAbility === "cobalt";
         const inSafe = isPlayerInZone(safeZone);
-        if (!shielded && !inSafe) {
+        const countered = player.activeAbility === hazard.counter;
+
+        if (countered) {
+          // Matching zone ability overcomes the hazard (deflect / phase safely)
+          if (hazard.counter === "cobalt") {
+            hazard.vx = -hazard.vx;
+          }
+          player.invulnTimer = 0.25;
+        } else if (!inSafe) {
+          player.vx += nx * 240;
+          player.vy += ny * 240;
           player.hp = Math.max(0, player.hp - hazard.damage);
           player.invulnTimer = 1.0;
           hpDisplay.textContent = String(player.hp);
