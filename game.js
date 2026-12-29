@@ -8,6 +8,7 @@ const abilityDot = document.getElementById("ability-dot");
 const abilityText = document.getElementById("ability-text");
 const scoreDisplay = document.getElementById("score-display");
 const timerDisplay = document.getElementById("timer-display");
+const hpDisplay = document.getElementById("hp-display");
 
 const ARENA = {
   width: canvas.width,
@@ -34,13 +35,23 @@ const player = {
   abilityTimer: 0,
   abilityTimeLeft: 0,
   abilityDuration: 5.0,
+  hp: 100,
+  maxHp: 100,
+  invulnTimer: 0,
 };
 
 let levelComplete = false;
+let gameOver = false;
 let score = 0;
 let elapsedTime = 0;
 let bonusAwarded = false;
 const activatedAbilities = new Set();
+
+// Level 3 moving hazards that travel across the arena and damage the player
+const hazards = [
+  { x: 180, y: 280, radius: 14, vx: 190, vy: 0, color: "#f43f5e", damage: 20 },
+  { x: 720, y: 415, radius: 14, vx: -170, vy: 0, color: "#f43f5e", damage: 20 },
+];
 
 function formatTime(seconds) {
   const total = Math.floor(seconds);
@@ -57,9 +68,12 @@ function resetGame() {
   player.activeAbility = null;
   player.abilityTimer = 0;
   player.abilityTimeLeft = 0;
+  player.hp = player.maxHp;
+  player.invulnTimer = 0;
   score = 0;
   elapsedTime = 0;
   levelComplete = false;
+  gameOver = false;
   bonusAwarded = false;
   activatedAbilities.clear();
   for (const gate of gateObstacles) {
@@ -67,6 +81,9 @@ function resetGame() {
   }
   scoreDisplay.textContent = "0";
   timerDisplay.textContent = "00:00";
+  hpDisplay.textContent = String(player.maxHp);
+  hpDisplay.style.color = "#cbd5e1";
+  hpDisplay.style.borderColor = "#334155";
 }
 
 // Level 2 zone-gated obstacles (require switching between arena zones to progress)
@@ -172,7 +189,7 @@ const keys = new Set();
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
-  if (key === "r" && levelComplete) {
+  if (key === "r" && (levelComplete || gameOver)) {
     resetGame();
     return;
   }
@@ -314,7 +331,53 @@ function update(dt) {
     }
   }
 
-  if (!levelComplete) {
+  if (player.invulnTimer > 0) {
+    player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+  }
+
+  // Update moving hazards and check collision with player
+  for (const hazard of hazards) {
+    hazard.x += hazard.vx * dt;
+    hazard.y += hazard.vy * dt;
+
+    if (hazard.x - hazard.radius < ARENA.padding) {
+      hazard.x = ARENA.padding + hazard.radius;
+      hazard.vx = Math.abs(hazard.vx);
+    } else if (hazard.x + hazard.radius > ARENA.width - ARENA.padding) {
+      hazard.x = ARENA.width - ARENA.padding - hazard.radius;
+      hazard.vx = -Math.abs(hazard.vx);
+    }
+
+    if (!gameOver && !levelComplete && player.invulnTimer === 0) {
+      const dx = player.x - hazard.x;
+      const dy = player.y - hazard.y;
+      const minDist = player.radius + hazard.radius;
+      if (dx * dx + dy * dy < minDist * minDist) {
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        // Knockback impulse
+        player.vx += nx * 240;
+        player.vy += ny * 240;
+
+        const shielded = player.activeAbility === "cobalt";
+        const inSafe = isPlayerInZone(safeZone);
+        if (!shielded && !inSafe) {
+          player.hp = Math.max(0, player.hp - hazard.damage);
+          player.invulnTimer = 1.0;
+          hpDisplay.textContent = String(player.hp);
+          hpDisplay.style.color = player.hp <= 40 ? "#fca5a5" : "#cbd5e1";
+          hpDisplay.style.borderColor = player.hp <= 40 ? "#ef4444" : "#334155";
+          if (player.hp === 0) {
+            gameOver = true;
+          }
+        }
+      }
+    }
+  }
+
+  if (!levelComplete && !gameOver) {
     elapsedTime += dt;
     timerDisplay.textContent = formatTime(elapsedTime);
   }
@@ -689,6 +752,43 @@ function drawAbilityChecklist() {
   ctx.restore();
 }
 
+function drawHazards() {
+  for (const hazard of hazards) {
+    ctx.save();
+    ctx.shadowColor = hazard.color;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "rgba(244, 63, 94, 0.3)";
+    ctx.strokeStyle = hazard.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffe4e6";
+    ctx.beginPath();
+    ctx.arc(hazard.x, hazard.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawGameOver() {
+  if (!gameOver) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(11, 14, 23, 0.78)";
+  ctx.fillRect(0, 0, ARENA.width, ARENA.height);
+  ctx.fillStyle = "#ef4444";
+  ctx.font = "800 32px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("GAME OVER", ARENA.width / 2, ARENA.height / 2 - 14);
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "600 14px 'Segoe UI', sans-serif";
+  ctx.fillText("Hit by arena hazard • Press R to restart", ARENA.width / 2, ARENA.height / 2 + 20);
+  ctx.restore();
+}
+
 function render() {
   ctx.clearRect(0, 0, ARENA.width, ARENA.height);
   drawGrid();
@@ -697,8 +797,10 @@ function render() {
   drawSafeZone();
   drawGates();
   drawObstacles();
+  drawHazards();
   drawPlayer();
   drawLevelComplete();
+  drawGameOver();
 }
 
 let lastTime = performance.now();
