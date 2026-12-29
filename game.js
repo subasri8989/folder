@@ -1,6 +1,7 @@
 const canvas = document.getElementById("arena-canvas");
 const ctx = canvas.getContext("2d");
 const zoneIndicator = document.getElementById("zone-indicator");
+const abilityIndicator = document.getElementById("ability-indicator");
 
 const ARENA = {
   width: canvas.width,
@@ -13,6 +14,8 @@ const player = {
   x: ARENA.width / 2,
   y: ARENA.height / 2 + 150,
   radius: 16,
+  baseMaxSpeed: 300,
+  baseAccel: 1800,
   maxSpeed: 300, // pixels per second
   accel: 1800,   // acceleration rate
   friction: 12,  // damping factor when no input
@@ -21,6 +24,8 @@ const player = {
   angle: -Math.PI / 2,
   color: "#f8fafc",
   glow: "#38bdf8",
+  activeAbility: null,
+  abilityTimer: 0,
 };
 
 // Solid obstacle sprites in the arena for smooth collision & sliding
@@ -34,6 +39,7 @@ const zones = [
   {
     id: "crimson",
     name: "RED ZONE",
+    ability: "SPEED BOOST",
     x: 90,
     y: 90,
     width: 210,
@@ -46,6 +52,7 @@ const zones = [
   {
     id: "cobalt",
     name: "BLUE ZONE",
+    ability: "ENERGY SHIELD",
     x: 345,
     y: 90,
     width: 210,
@@ -58,6 +65,7 @@ const zones = [
   {
     id: "emerald",
     name: "GREEN ZONE",
+    ability: "PULSE REGEN",
     x: 600,
     y: 90,
     width: 210,
@@ -214,15 +222,49 @@ function update(dt) {
 
   const activeZone = zones.find(isPlayerInZone);
   if (activeZone) {
+    player.activeAbility = activeZone.id;
+    player.abilityTimer += dt;
+
+    // Apply unique ability per zone
+    if (activeZone.id === "crimson") {
+      player.maxSpeed = player.baseMaxSpeed * 1.6;
+      player.accel = player.baseAccel * 1.6;
+      player.glow = "#ef4444";
+    } else if (activeZone.id === "cobalt") {
+      player.maxSpeed = player.baseMaxSpeed;
+      player.accel = player.baseAccel;
+      player.glow = "#3b82f6";
+    } else if (activeZone.id === "emerald") {
+      player.maxSpeed = player.baseMaxSpeed;
+      player.accel = player.baseAccel;
+      player.glow = "#22c55e";
+    }
+
     zoneIndicator.textContent = activeZone.name;
     zoneIndicator.style.backgroundColor = activeZone.stroke;
     zoneIndicator.style.color = "#0b0e17";
     zoneIndicator.style.boxShadow = `0 0 14px ${activeZone.stroke}`;
+
+    abilityIndicator.textContent = activeZone.ability;
+    abilityIndicator.style.backgroundColor = activeZone.stroke;
+    abilityIndicator.style.color = "#0b0e17";
+    abilityIndicator.style.boxShadow = `0 0 14px ${activeZone.stroke}`;
   } else {
+    player.activeAbility = null;
+    player.abilityTimer = 0;
+    player.maxSpeed = player.baseMaxSpeed;
+    player.accel = player.baseAccel;
+    player.glow = "#38bdf8";
+
     zoneIndicator.textContent = "NEUTRAL";
     zoneIndicator.style.backgroundColor = "#1e293b";
     zoneIndicator.style.color = "#cbd5e1";
     zoneIndicator.style.boxShadow = "none";
+
+    abilityIndicator.textContent = "NONE";
+    abilityIndicator.style.backgroundColor = "#1e293b";
+    abilityIndicator.style.color = "#cbd5e1";
+    abilityIndicator.style.boxShadow = "none";
   }
 }
 
@@ -312,6 +354,35 @@ function drawObstacles() {
 
 function drawPlayer() {
   ctx.save();
+
+  // Draw active zone ability aura around player
+  if (player.activeAbility === "cobalt") {
+    // Rotating energy shield ring
+    ctx.strokeStyle = "#60a5fa";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]);
+    ctx.lineDashOffset = -player.abilityTimer * 60;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius + 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (player.activeAbility === "emerald") {
+    // Expanding pulse regen ring
+    const pulse = (player.abilityTimer * 1.4) % 1;
+    ctx.strokeStyle = `rgba(34, 197, 94, ${1 - pulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius + 4 + pulse * 18, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (player.activeAbility === "crimson") {
+    // Speed boost outer flare
+    ctx.strokeStyle = "rgba(239, 68, 68, 0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius + 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.shadowColor = player.glow;
   ctx.shadowBlur = 16;
 
