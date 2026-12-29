@@ -38,6 +38,21 @@
 
     <div class="canvas-frame">
       <canvas id="arena-canvas" width="900" height="560"></canvas>
+      <div id="end-overlay" class="end-overlay hidden">
+        <div class="end-card">
+          <h2 id="end-title">ARENA COMPLETE!</h2>
+          <p id="end-subtitle" class="end-subtitle"></p>
+          <div class="end-stats">
+            <div><span class="stat-label">SCORE</span><strong id="end-score">0</strong></div>
+            <div><span class="stat-label">TIME</span><strong id="end-time">00:00</strong></div>
+            <div><span class="stat-label">HP</span><strong id="end-hp">100</strong></div>
+          </div>
+          <div class="end-actions">
+            <button id="restart-btn" type="button" class="btn btn-secondary">Restart</button>
+            <button id="next-level-btn" type="button" class="btn btn-primary hidden">Next Level</button>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 

@@ -9,6 +9,15 @@ const abilityText = document.getElementById("ability-text");
 const scoreDisplay = document.getElementById("score-display");
 const timerDisplay = document.getElementById("timer-display");
 const hpDisplay = document.getElementById("hp-display");
+const levelBadge = document.querySelector(".badge");
+const endOverlay = document.getElementById("end-overlay");
+const endTitle = document.getElementById("end-title");
+const endSubtitle = document.getElementById("end-subtitle");
+const endScore = document.getElementById("end-score");
+const endTime = document.getElementById("end-time");
+const endHp = document.getElementById("end-hp");
+const restartBtn = document.getElementById("restart-btn");
+const nextLevelBtn = document.getElementById("next-level-btn");
 
 const ARENA = {
   width: canvas.width,
@@ -40,7 +49,10 @@ const player = {
   invulnTimer: 0,
 };
 
+const MAX_LEVEL = 5;
+let currentLevel = 5;
 const TIME_LIMIT = 60;
+let endScreenShown = false;
 let levelComplete = false;
 let gameOver = false;
 let gameOverReason = "Hit by arena hazard";
@@ -118,7 +130,40 @@ function resetGame() {
   hpDisplay.textContent = String(player.maxHp);
   hpDisplay.style.color = "#cbd5e1";
   hpDisplay.style.borderColor = "#334155";
+  levelBadge.textContent = `LEVEL ${currentLevel}`;
+  endOverlay.classList.add("hidden");
+  endScreenShown = false;
 }
+
+function showEndScreen(isWin) {
+  if (endScreenShown) return;
+  endScreenShown = true;
+  endTitle.textContent = isWin
+    ? currentLevel >= MAX_LEVEL
+      ? "FINAL ARENA COMPLETE!"
+      : `LEVEL ${currentLevel} COMPLETE!`
+    : "GAME OVER";
+  endTitle.style.color = isWin ? "#22c55e" : "#ef4444";
+  endSubtitle.textContent = isWin
+    ? "All zone abilities and gates mastered."
+    : gameOverReason;
+  endScore.textContent = String(score);
+  endTime.textContent = formatTime(elapsedTime);
+  endHp.textContent = `${player.hp}/${player.maxHp}`;
+  nextLevelBtn.classList.toggle("hidden", !(isWin && currentLevel < MAX_LEVEL));
+  endOverlay.classList.remove("hidden");
+}
+
+restartBtn.addEventListener("click", () => {
+  resetGame();
+});
+
+nextLevelBtn.addEventListener("click", () => {
+  if (currentLevel < MAX_LEVEL) {
+    currentLevel += 1;
+  }
+  resetGame();
+});
 
 // Level 2 zone-gated obstacles (require switching between arena zones to progress)
 const gateObstacles = [
@@ -479,6 +524,10 @@ function update(dt) {
     const timeBonus = Math.max(0, Math.round(300 - elapsedTime * 10));
     score += timeBonus;
     scoreDisplay.textContent = String(score);
+    showEndScreen(true);
+  }
+  if (gameOver) {
+    showEndScreen(false);
   }
 
   // Smooth arena boundary clamping
