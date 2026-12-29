@@ -40,6 +40,7 @@ let levelComplete = false;
 let score = 0;
 let elapsedTime = 0;
 let bonusAwarded = false;
+const activatedAbilities = new Set();
 
 function formatTime(seconds) {
   const total = Math.floor(seconds);
@@ -60,6 +61,7 @@ function resetGame() {
   elapsedTime = 0;
   levelComplete = false;
   bonusAwarded = false;
+  activatedAbilities.clear();
   for (const gate of gateObstacles) {
     gate.cleared = false;
   }
@@ -317,7 +319,9 @@ function update(dt) {
     timerDisplay.textContent = formatTime(elapsedTime);
   }
 
-  levelComplete = gateObstacles.every((gate) => gate.cleared);
+  const allAbilitiesActivated = zones.every((z) => activatedAbilities.has(z.id));
+  const allGatesCleared = gateObstacles.every((gate) => gate.cleared);
+  levelComplete = allAbilitiesActivated && allGatesCleared;
   if (levelComplete && !bonusAwarded) {
     bonusAwarded = true;
     const timeBonus = Math.max(0, Math.round(300 - elapsedTime * 10));
@@ -354,6 +358,7 @@ function update(dt) {
     player.activeAbility = activeZone.id;
     player.abilityTimeLeft = player.abilityDuration;
     player.abilityTimer += dt;
+    activatedAbilities.add(activeZone.id);
   } else if (inSafeZone) {
     // Pause ability countdown inside the Safe Zone so players can plan their next move
     player.abilityTimer += dt * 0.5;
@@ -659,10 +664,36 @@ function drawLevelComplete() {
   ctx.restore();
 }
 
+function drawAbilityChecklist() {
+  const startX = ARENA.width / 2 - 110;
+  const y = 42;
+  ctx.save();
+  ctx.font = "700 11px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+
+  zones.forEach((zone, index) => {
+    const cx = startX + index * 110;
+    const done = activatedAbilities.has(zone.id);
+    ctx.fillStyle = done ? zone.activeFill : "rgba(15, 23, 42, 0.75)";
+    ctx.strokeStyle = done ? zone.stroke : "rgba(100, 116, 139, 0.5)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 46, y - 14, 92, 24, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = done ? zone.text : "#94a3b8";
+    ctx.fillText(done ? `✓ ${zone.ability.split(" ")[0]}` : zone.ability.split(" ")[0], cx, y + 2);
+  });
+
+  ctx.restore();
+}
+
 function render() {
   ctx.clearRect(0, 0, ARENA.width, ARENA.height);
   drawGrid();
   drawZones();
+  drawAbilityChecklist();
   drawSafeZone();
   drawGates();
   drawObstacles();
