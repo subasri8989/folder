@@ -342,6 +342,9 @@ function update(dt) {
     hazardWarningTime = Math.max(0, hazardWarningTime - dt);
   }
 
+  // Gradually scale hazard speed over time (capped at 1.5x to stay manageable)
+  const hazardSpeedScale = Math.min(1.5, 1 + elapsedTime * 0.015);
+
   // Update moving hazards and check collision / zone-ability counters
   for (const hazard of hazards) {
     if (hazardWarningTime > 0) continue;
@@ -349,9 +352,9 @@ function update(dt) {
     // GREEN ZONE (PULSE REGEN) slows nearby pulse-counter hazards
     const playerDist = Math.hypot(player.x - hazard.x, player.y - hazard.y);
     const speedFactor =
-      player.activeAbility === "emerald" && hazard.counter === "emerald" && playerDist < 140
+      (player.activeAbility === "emerald" && hazard.counter === "emerald" && playerDist < 140
         ? 0.35
-        : 1;
+        : 1) * hazardSpeedScale;
 
     hazard.x += hazard.vx * speedFactor * dt;
     hazard.y += hazard.vy * speedFactor * dt;
