@@ -11,14 +11,24 @@ const ARENA = {
 
 const player = {
   x: ARENA.width / 2,
-  y: ARENA.height / 2 + 120,
+  y: ARENA.height / 2 + 150,
   radius: 16,
-  speed: 280, // pixels per second
+  maxSpeed: 300, // pixels per second
+  accel: 1800,   // acceleration rate
+  friction: 12,  // damping factor when no input
   vx: 0,
   vy: 0,
+  angle: -Math.PI / 2,
   color: "#f8fafc",
   glow: "#38bdf8",
 };
+
+// Solid obstacle sprites in the arena for smooth collision & sliding
+const obstacles = [
+  { type: "circle", x: 220, y: 340, radius: 28, color: "#f59e0b" },
+  { type: "circle", x: 680, y: 340, radius: 28, color: "#f59e0b" },
+  { type: "rect", x: 400, y: 315, width: 100, height: 50, color: "#94a3b8" },
+];
 
 const zones = [
   {
@@ -82,6 +92,56 @@ function isPlayerInZone(zone) {
   );
 }
 
+function resolveCircleCollision(px, py, pr, ox, oy, or) {
+  const dx = px - ox;
+  const dy = py - oy;
+  const distSq = dx * dx + dy * dy;
+  const minDist = pr + or;
+
+  if (distSq >= minDist * minDist || distSq === 0) return;
+
+  const dist = Math.sqrt(distSq);
+  const nx = dx / dist;
+  const ny = dy / dist;
+  const overlap = minDist - dist;
+
+  player.x += nx * overlap;
+  player.y += ny * overlap;
+
+  // Slide smoothly by removing only the velocity component into the obstacle
+  const dot = player.vx * nx + player.vy * ny;
+  if (dot < 0) {
+    player.vx -= dot * nx;
+    player.vy -= dot * ny;
+  }
+}
+
+function resolveRectCollision(px, py, pr, rect) {
+  const closestX = Math.max(rect.x, Math.min(px, rect.x + rect.width));
+  const closestY = Math.max(rect.y, Math.min(py, rect.y + rect.height));
+  const dx = px - closestX;
+  const dy = py - closestY;
+  const distSq = dx * dx + dy * dy;
+
+  if (distSq >= pr * pr) return;
+
+  if (distSq > 0) {
+    const dist = Math.sqrt(distSq);
+    const nx = dx / dist;
+    const ny = dy / dist;
+    const overlap = pr - dist;
+
+    player.x += nx * overlap;
+    player.y += ny * overlap;
+
+    const dot = player.vx * nx + player.vy * ny;
+    if (dot < 0) {
+      player.vx -= dot * nx;
+      player.vy -= dot * ny;
+    }
+  }
+}
+
 function update(dt) {
   let moveX = 0;
   let moveY = 0;
@@ -91,26 +151,66 @@ function update(dt) {
   if (keys.has("w") || keys.has("arrowup")) moveY -= 1;
   if (keys.has("s") || keys.has("arrowdown")) moveY += 1;
 
-  // Normalize diagonal movement so speed stays consistent in all directions.
+  // Normalize diagonal input so acceleration is uniform in all directions
   if (moveX !== 0 && moveY !== 0) {
     const invSqrt2 = 1 / Math.SQRT2;
     moveX *= invSqrt2;
     moveY *= invSqrt2;
   }
 
-  player.vx = moveX * player.speed;
-  player.vy = moveY * player.speed;
+  if (moveX !== 0 || moveY !== 0) {
+    player.vx += moveX * player.accel * dt;
+    player.vy += moveY * player.accel * dt;
+
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > player.maxSpeed) {
+      player.vx = (player.vx / speed) * player.maxSpeed;
+      player.vy = (player.vy / speed) * player.maxSpeed;
+    }
+    player.angle = Math.atan2(player.vy, player.vx);
+  } else {
+    const damping = Math.exp(-player.friction * dt);
+    player.vx *= damping;
+    player.vy *= damping;
+    if (Math.hypot(player.vx, player.vy) < 2) {
+      player.vx = 0;
+      player.vy = 0;
+    }
+  }
 
   player.x += player.vx * dt;
   player.y += player.vy * dt;
 
+  // Smooth sprite collision against arena obstacles
+  for (const obs of obstacles) {
+    if (obs.type === "circle") {
+      resolveCircleCollision(player.x, player.y, player.radius, obs.x, obs.y, obs.radius);
+    } else {
+      resolveRectCollision(player.x, player.y, player.radius, obs);
+    }
+  }
+
+  // Smooth arena boundary clamping
   const minX = ARENA.padding + player.radius;
   const maxX = ARENA.width - ARENA.padding - player.radius;
   const minY = ARENA.padding + player.radius;
   const maxY = ARENA.height - ARENA.padding - player.radius;
 
-  player.x = Math.max(minX, Math.min(maxX, player.x));
-  player.y = Math.max(minY, Math.min(maxY, player.y));
+  if (player.x < minX) {
+    player.x = minX;
+    if (player.vx < 0) player.vx = 0;
+  } else if (player.x > maxX) {
+    player.x = maxX;
+    if (player.vx > 0) player.vx = 0;
+  }
+
+  if (player.y < minY) {
+    player.y = minY;
+    if (player.vy < 0) player.vy = 0;
+  } else if (player.y > maxY) {
+    player.y = maxY;
+    if (player.vy > 0) player.vy = 0;
+  }
 
   const activeZone = zones.find(isPlayerInZone);
   if (activeZone) {
@@ -183,6 +283,33 @@ function drawZones() {
   }
 }
 
+function drawObstacles() {
+  for (const obs of obstacles) {
+    ctx.save();
+    ctx.shadowColor = obs.color;
+    ctx.shadowBlur = 12;
+
+    if (obs.type === "circle") {
+      ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
+      ctx.strokeStyle = obs.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.strokeStyle = obs.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 10);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 function drawPlayer() {
   ctx.save();
   ctx.shadowColor = player.glow;
@@ -198,10 +325,12 @@ function drawPlayer() {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Small center core
+  // Facing direction indicator
+  const dirX = player.x + Math.cos(player.angle) * (player.radius - 5);
+  const dirY = player.y + Math.sin(player.angle) * (player.radius - 5);
   ctx.fillStyle = "#0f172a";
   ctx.beginPath();
-  ctx.arc(player.x, player.y, 5, 0, Math.PI * 2);
+  ctx.arc(dirX, dirY, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -210,6 +339,7 @@ function render() {
   ctx.clearRect(0, 0, ARENA.width, ARENA.height);
   drawGrid();
   drawZones();
+  drawObstacles();
   drawPlayer();
 }
 
