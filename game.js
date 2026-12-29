@@ -53,6 +53,9 @@ const zoneCooldowns = {
   emerald: 0,
 };
 const ZONE_COOLDOWN_DURATION = 4.0;
+const targetSequence = ["crimson", "cobalt", "emerald"];
+let sequenceStep = 0;
+let sequenceBonusAwarded = false;
 
 // Phase 15 collectible items that award bonus score when collected with the matching zone ability
 const collectibles = [
@@ -97,6 +100,8 @@ function resetGame() {
   zoneCooldowns.crimson = 0;
   zoneCooldowns.cobalt = 0;
   zoneCooldowns.emerald = 0;
+  sequenceStep = 0;
+  sequenceBonusAwarded = false;
   for (const gate of gateObstacles) {
     gate.cleared = false;
   }
@@ -495,10 +500,27 @@ function update(dt) {
   const inSafeZone = isPlayerInZone(safeZone);
 
   if (activeZone && zoneCooldowns[activeZone.id] === 0) {
+    const isNewActivation = player.activeAbility !== activeZone.id;
     player.activeAbility = activeZone.id;
     player.abilityTimeLeft = player.abilityDuration;
     player.abilityTimer += dt;
     activatedAbilities.add(activeZone.id);
+
+    // Phase 16 sequence objective: RED -> BLUE -> GREEN
+    if (isNewActivation && !sequenceBonusAwarded) {
+      if (activeZone.id === targetSequence[sequenceStep]) {
+        sequenceStep += 1;
+        if (sequenceStep === targetSequence.length) {
+          sequenceBonusAwarded = true;
+          score += 75;
+          scoreDisplay.textContent = String(score);
+        }
+      } else if (activeZone.id === targetSequence[0]) {
+        sequenceStep = 1;
+      } else {
+        sequenceStep = 0;
+      }
+    }
   } else if (inSafeZone) {
     // Pause ability countdown inside the Safe Zone so players can plan their next move
     player.abilityTimer += dt * 0.5;
@@ -835,25 +857,34 @@ function drawLevelComplete() {
 }
 
 function drawAbilityChecklist() {
-  const startX = ARENA.width / 2 - 110;
+  const startX = ARENA.width / 2 - 125;
   const y = 42;
   ctx.save();
   ctx.font = "700 11px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
 
-  zones.forEach((zone, index) => {
-    const cx = startX + index * 110;
-    const done = activatedAbilities.has(zone.id);
-    ctx.fillStyle = done ? zone.activeFill : "rgba(15, 23, 42, 0.75)";
-    ctx.strokeStyle = done ? zone.stroke : "rgba(100, 116, 139, 0.5)";
-    ctx.lineWidth = 1.5;
+  targetSequence.forEach((zoneId, index) => {
+    const zone = zones.find((z) => z.id === zoneId);
+    const cx = startX + index * 125;
+    const completed = index < sequenceStep || sequenceBonusAwarded;
+    const isNext = !sequenceBonusAwarded && index === sequenceStep;
+
+    ctx.fillStyle = completed ? zone.activeFill : "rgba(15, 23, 42, 0.8)";
+    ctx.strokeStyle = completed || isNext ? zone.stroke : "rgba(100, 116, 139, 0.45)";
+    ctx.lineWidth = isNext ? 2.5 : 1.5;
     ctx.beginPath();
-    ctx.roundRect(cx - 46, y - 14, 92, 24, 12);
+    ctx.roundRect(cx - 52, y - 14, 104, 24, 12);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = done ? zone.text : "#94a3b8";
-    ctx.fillText(done ? `✓ ${zone.ability.split(" ")[0]}` : zone.ability.split(" ")[0], cx, y + 2);
+    ctx.fillStyle = completed || isNext ? zone.text : "#94a3b8";
+    const shortName = zone.ability.split(" ")[0];
+    ctx.fillText(completed ? `✓ ${index + 1}. ${shortName}` : `${index + 1}. ${shortName}`, cx, y + 2);
+
+    if (index < targetSequence.length - 1) {
+      ctx.fillStyle = "#64748b";
+      ctx.fillText("→", cx + 62, y + 2);
+    }
   });
 
   ctx.restore();
