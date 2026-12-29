@@ -30,13 +30,53 @@ const player = {
   glow: "#38bdf8",
   activeAbility: null,
   abilityTimer: 0,
+  abilityTimeLeft: 0,
+  abilityDuration: 5.0,
 };
 
-// Solid obstacle sprites in the arena for smooth collision & sliding
+let levelComplete = false;
+
+// Level 2 zone-gated obstacles (require switching between arena zones to progress)
+const gateObstacles = [
+  {
+    id: "red-gate",
+    required: "crimson",
+    label: "SPEED GATE",
+    x: 90,
+    y: 350,
+    width: 190,
+    height: 36,
+    color: "#ef4444",
+    cleared: false,
+  },
+  {
+    id: "blue-barrier",
+    required: "cobalt",
+    label: "SHIELD BARRIER",
+    x: 355,
+    y: 350,
+    width: 190,
+    height: 36,
+    color: "#3b82f6",
+    cleared: false,
+  },
+  {
+    id: "green-lock",
+    required: "emerald",
+    label: "PULSE LOCK",
+    x: 620,
+    y: 350,
+    width: 190,
+    height: 36,
+    color: "#22c55e",
+    cleared: false,
+  },
+];
+
+// Solid bumper obstacles for smooth collision & sliding
 const obstacles = [
-  { type: "circle", x: 220, y: 340, radius: 28, color: "#f59e0b" },
-  { type: "circle", x: 680, y: 340, radius: 28, color: "#f59e0b" },
-  { type: "rect", x: 400, y: 315, width: 100, height: 50, color: "#94a3b8" },
+  { type: "circle", x: 315, y: 368, radius: 20, color: "#f59e0b" },
+  { type: "circle", x: 585, y: 368, radius: 20, color: "#f59e0b" },
 ];
 
 const zones = [
@@ -202,6 +242,27 @@ function update(dt) {
     }
   }
 
+  // Level 2 zone-gated obstacles: pass through only with the matching active ability
+  for (const gate of gateObstacles) {
+    if (gate.cleared) continue;
+
+    const closestX = Math.max(gate.x, Math.min(player.x, gate.x + gate.width));
+    const closestY = Math.max(gate.y, Math.min(player.y, gate.y + gate.height));
+    const dx = player.x - closestX;
+    const dy = player.y - closestY;
+    const touching = dx * dx + dy * dy < player.radius * player.radius;
+
+    if (touching) {
+      if (player.activeAbility === gate.required) {
+        gate.cleared = true;
+      } else {
+        resolveRectCollision(player.x, player.y, player.radius, gate);
+      }
+    }
+  }
+
+  levelComplete = gateObstacles.every((gate) => gate.cleared);
+
   // Smooth arena boundary clamping
   const minX = ARENA.padding + player.radius;
   const maxX = ARENA.width - ARENA.padding - player.radius;
@@ -227,41 +288,54 @@ function update(dt) {
   const activeZone = zones.find(isPlayerInZone);
   if (activeZone) {
     player.activeAbility = activeZone.id;
+    player.abilityTimeLeft = player.abilityDuration;
     player.abilityTimer += dt;
+  } else if (player.abilityTimeLeft > 0) {
+    player.abilityTimeLeft = Math.max(0, player.abilityTimeLeft - dt);
+    player.abilityTimer += dt;
+    if (player.abilityTimeLeft === 0) {
+      player.activeAbility = null;
+      player.abilityTimer = 0;
+    }
+  }
 
-    // Apply unique ability per zone
-    if (activeZone.id === "crimson") {
+  const abilityZone = zones.find((z) => z.id === player.activeAbility);
+
+  if (abilityZone) {
+    if (abilityZone.id === "crimson") {
       player.maxSpeed = player.baseMaxSpeed * 1.6;
       player.accel = player.baseAccel * 1.6;
       player.glow = "#ef4444";
-    } else if (activeZone.id === "cobalt") {
+    } else if (abilityZone.id === "cobalt") {
       player.maxSpeed = player.baseMaxSpeed;
       player.accel = player.baseAccel;
       player.glow = "#3b82f6";
-    } else if (activeZone.id === "emerald") {
+    } else if (abilityZone.id === "emerald") {
       player.maxSpeed = player.baseMaxSpeed;
       player.accel = player.baseAccel;
       player.glow = "#22c55e";
     }
 
-    zoneText.textContent = activeZone.name;
-    zoneDot.style.backgroundColor = activeZone.stroke;
-    zoneDot.style.boxShadow = `0 0 8px ${activeZone.stroke}`;
-    zoneIndicator.style.backgroundColor = activeZone.activeFill;
-    zoneIndicator.style.borderColor = activeZone.stroke;
-    zoneIndicator.style.color = activeZone.text;
-    zoneIndicator.style.boxShadow = `0 0 14px ${activeZone.stroke}`;
+    const displayZone = activeZone || abilityZone;
+    zoneText.textContent = activeZone ? displayZone.name : "NEUTRAL";
+    zoneDot.style.backgroundColor = activeZone ? displayZone.stroke : "#64748b";
+    zoneDot.style.boxShadow = activeZone ? `0 0 8px ${displayZone.stroke}` : "none";
+    zoneIndicator.style.backgroundColor = activeZone ? displayZone.activeFill : "#1e293b";
+    zoneIndicator.style.borderColor = activeZone ? displayZone.stroke : "#334155";
+    zoneIndicator.style.color = activeZone ? displayZone.text : "#cbd5e1";
+    zoneIndicator.style.boxShadow = activeZone ? `0 0 14px ${displayZone.stroke}` : "none";
 
-    abilityText.textContent = activeZone.ability;
-    abilityDot.style.backgroundColor = activeZone.stroke;
-    abilityDot.style.boxShadow = `0 0 8px ${activeZone.stroke}`;
-    abilityIndicator.style.backgroundColor = activeZone.activeFill;
-    abilityIndicator.style.borderColor = activeZone.stroke;
-    abilityIndicator.style.color = activeZone.text;
-    abilityIndicator.style.boxShadow = `0 0 14px ${activeZone.stroke}`;
+    const secondsLeft = player.abilityTimeLeft.toFixed(1);
+    abilityText.textContent = activeZone
+      ? abilityZone.ability
+      : `${abilityZone.ability} (${secondsLeft}s)`;
+    abilityDot.style.backgroundColor = abilityZone.stroke;
+    abilityDot.style.boxShadow = `0 0 8px ${abilityZone.stroke}`;
+    abilityIndicator.style.backgroundColor = abilityZone.activeFill;
+    abilityIndicator.style.borderColor = abilityZone.stroke;
+    abilityIndicator.style.color = abilityZone.text;
+    abilityIndicator.style.boxShadow = `0 0 14px ${abilityZone.stroke}`;
   } else {
-    player.activeAbility = null;
-    player.abilityTimer = 0;
     player.maxSpeed = player.baseMaxSpeed;
     player.accel = player.baseAccel;
     player.glow = "#38bdf8";
@@ -422,12 +496,66 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawGates() {
+  for (const gate of gateObstacles) {
+    ctx.save();
+    if (gate.cleared) {
+      ctx.globalAlpha = 0.25;
+      ctx.strokeStyle = gate.color;
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(gate.x, gate.y, gate.width, gate.height, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "700 11px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CLEARED", gate.x + gate.width / 2, gate.y + gate.height / 2 + 4);
+    } else {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.strokeStyle = gate.color;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = gate.color;
+      ctx.shadowBlur = player.activeAbility === gate.required ? 16 : 6;
+      ctx.beginPath();
+      ctx.roundRect(gate.x, gate.y, gate.width, gate.height, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = gate.color;
+      ctx.font = "700 12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(gate.label, gate.x + gate.width / 2, gate.y + gate.height / 2 + 4);
+    }
+    ctx.restore();
+  }
+}
+
+function drawLevelComplete() {
+  if (!levelComplete) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(11, 14, 23, 0.72)";
+  ctx.fillRect(0, 0, ARENA.width, ARENA.height);
+  ctx.fillStyle = "#22c55e";
+  ctx.font = "800 32px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("LEVEL 2 COMPLETE!", ARENA.width / 2, ARENA.height / 2 - 6);
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "600 14px 'Segoe UI', sans-serif";
+  ctx.fillText("All zone gates cleared by switching abilities.", ARENA.width / 2, ARENA.height / 2 + 24);
+  ctx.restore();
+}
+
 function render() {
   ctx.clearRect(0, 0, ARENA.width, ARENA.height);
   drawGrid();
   drawZones();
+  drawGates();
   drawObstacles();
   drawPlayer();
+  drawLevelComplete();
 }
 
 let lastTime = performance.now();
