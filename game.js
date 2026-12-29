@@ -54,6 +54,13 @@ const zoneCooldowns = {
 };
 const ZONE_COOLDOWN_DURATION = 4.0;
 
+// Phase 15 collectible items that award bonus score when collected with the matching zone ability
+const collectibles = [
+  { id: "gem-red", required: "crimson", x: 195, y: 425, radius: 10, color: "#ef4444", value: 50, collected: false },
+  { id: "gem-blue", required: "cobalt", x: 450, y: 270, radius: 10, color: "#3b82f6", value: 50, collected: false },
+  { id: "gem-green", required: "emerald", x: 715, y: 425, radius: 10, color: "#22c55e", value: 50, collected: false },
+];
+
 // Level 3 & 4 moving hazards combining multiple movement patterns countered by specific zone abilities
 const hazards = [
   { id: "speed-drone", pattern: "horizontal", counter: "crimson", label: "SPEED", x: 180, y: 265, baseY: 265, radius: 14, vx: 210, vy: 0, color: "#ef4444", damage: 20 },
@@ -92,6 +99,9 @@ function resetGame() {
   zoneCooldowns.emerald = 0;
   for (const gate of gateObstacles) {
     gate.cleared = false;
+  }
+  for (const item of collectibles) {
+    item.collected = false;
   }
   scoreDisplay.textContent = "0";
   timerDisplay.textContent = "00:00";
@@ -342,6 +352,19 @@ function update(dt) {
       } else {
         resolveRectCollision(player.x, player.y, player.radius, gate);
       }
+    }
+  }
+
+  // Phase 15 collectible items: collect only with the matching zone ability active
+  for (const item of collectibles) {
+    if (item.collected) continue;
+    const dx = player.x - item.x;
+    const dy = player.y - item.y;
+    const minDist = player.radius + item.radius;
+    if (dx * dx + dy * dy < minDist * minDist && player.activeAbility === item.required) {
+      item.collected = true;
+      score += item.value;
+      scoreDisplay.textContent = String(score);
     }
   }
 
@@ -736,6 +759,26 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawCollectibles() {
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+  for (const item of collectibles) {
+    if (item.collected) continue;
+    const unlocked = player.activeAbility === item.required;
+    ctx.save();
+    ctx.translate(item.x, item.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.shadowColor = item.color;
+    ctx.shadowBlur = unlocked ? 18 : 6;
+    ctx.fillStyle = unlocked ? item.color : "rgba(15, 23, 42, 0.8)";
+    ctx.strokeStyle = item.color;
+    ctx.lineWidth = unlocked ? 2.5 : 2;
+    const size = item.radius * (unlocked ? 1.15 + pulse * 0.15 : 1);
+    ctx.fillRect(-size, -size, size * 2, size * 2);
+    ctx.strokeRect(-size, -size, size * 2, size * 2);
+    ctx.restore();
+  }
+}
+
 function drawGates() {
   for (const gate of gateObstacles) {
     ctx.save();
@@ -891,6 +934,7 @@ function render() {
   drawAbilityChecklist();
   drawSafeZone();
   drawGates();
+  drawCollectibles();
   drawObstacles();
   drawHazards();
   drawPlayer();
