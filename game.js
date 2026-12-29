@@ -47,6 +47,12 @@ let elapsedTime = 0;
 let bonusAwarded = false;
 let hazardWarningTime = 2.2;
 const activatedAbilities = new Set();
+const zoneCooldowns = {
+  crimson: 0,
+  cobalt: 0,
+  emerald: 0,
+};
+const ZONE_COOLDOWN_DURATION = 4.0;
 
 // Level 3 & 4 moving hazards combining multiple movement patterns countered by specific zone abilities
 const hazards = [
@@ -81,6 +87,9 @@ function resetGame() {
   bonusAwarded = false;
   hazardWarningTime = 2.2;
   activatedAbilities.clear();
+  zoneCooldowns.crimson = 0;
+  zoneCooldowns.cobalt = 0;
+  zoneCooldowns.emerald = 0;
   for (const gate of gateObstacles) {
     gate.cleared = false;
   }
@@ -452,10 +461,17 @@ function update(dt) {
     if (player.vy > 0) player.vy = 0;
   }
 
+  // Tick down temporary zone cooldowns
+  for (const id of Object.keys(zoneCooldowns)) {
+    if (zoneCooldowns[id] > 0) {
+      zoneCooldowns[id] = Math.max(0, zoneCooldowns[id] - dt);
+    }
+  }
+
   const activeZone = zones.find(isPlayerInZone);
   const inSafeZone = isPlayerInZone(safeZone);
 
-  if (activeZone) {
+  if (activeZone && zoneCooldowns[activeZone.id] === 0) {
     player.activeAbility = activeZone.id;
     player.abilityTimeLeft = player.abilityDuration;
     player.abilityTimer += dt;
@@ -467,6 +483,9 @@ function update(dt) {
     player.abilityTimeLeft = Math.max(0, player.abilityTimeLeft - dt);
     player.abilityTimer += dt;
     if (player.abilityTimeLeft === 0) {
+      if (player.activeAbility) {
+        zoneCooldowns[player.activeAbility] = ZONE_COOLDOWN_DURATION;
+      }
       player.activeAbility = null;
       player.abilityTimer = 0;
     }
@@ -604,13 +623,14 @@ function drawSafeZone() {
 function drawZones() {
   for (const zone of zones) {
     const active = isPlayerInZone(zone);
+    const cooldown = zoneCooldowns[zone.id];
 
     ctx.save();
-    ctx.fillStyle = active ? zone.activeFill : zone.fill;
-    ctx.strokeStyle = zone.stroke;
-    ctx.lineWidth = active ? 3 : 2;
+    ctx.fillStyle = cooldown > 0 ? "rgba(15, 23, 42, 0.55)" : active ? zone.activeFill : zone.fill;
+    ctx.strokeStyle = cooldown > 0 ? "rgba(100, 116, 139, 0.6)" : zone.stroke;
+    ctx.lineWidth = active && cooldown === 0 ? 3 : 2;
 
-    if (active) {
+    if (active && cooldown === 0) {
       ctx.shadowColor = zone.stroke;
       ctx.shadowBlur = 18;
     }
@@ -621,10 +641,16 @@ function drawZones() {
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    ctx.fillStyle = zone.text;
+    ctx.fillStyle = cooldown > 0 ? "#94a3b8" : zone.text;
     ctx.font = "700 14px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(zone.name, zone.x + zone.width / 2, zone.y + zone.height / 2 + 5);
+    ctx.fillText(zone.name, zone.x + zone.width / 2, zone.y + zone.height / 2 + (cooldown > 0 ? -4 : 5));
+
+    if (cooldown > 0) {
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "600 11px 'Segoe UI', sans-serif";
+      ctx.fillText(`COOLDOWN ${cooldown.toFixed(1)}s`, zone.x + zone.width / 2, zone.y + zone.height / 2 + 16);
+    }
     ctx.restore();
   }
 }
