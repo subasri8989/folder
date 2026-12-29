@@ -40,8 +40,10 @@ const player = {
   invulnTimer: 0,
 };
 
+const TIME_LIMIT = 60;
 let levelComplete = false;
 let gameOver = false;
+let gameOverReason = "Hit by arena hazard";
 let score = 0;
 let elapsedTime = 0;
 let bonusAwarded = false;
@@ -94,6 +96,7 @@ function resetGame() {
   elapsedTime = 0;
   levelComplete = false;
   gameOver = false;
+  gameOverReason = "Hit by arena hazard";
   bonusAwarded = false;
   hazardWarningTime = 2.2;
   activatedAbilities.clear();
@@ -109,7 +112,9 @@ function resetGame() {
     item.collected = false;
   }
   scoreDisplay.textContent = "0";
-  timerDisplay.textContent = "00:00";
+  timerDisplay.textContent = formatTime(TIME_LIMIT);
+  timerDisplay.style.color = "#cbd5e1";
+  timerDisplay.style.borderColor = "#334155";
   hpDisplay.textContent = String(player.maxHp);
   hpDisplay.style.color = "#cbd5e1";
   hpDisplay.style.borderColor = "#334155";
@@ -381,8 +386,8 @@ function update(dt) {
     hazardWarningTime = Math.max(0, hazardWarningTime - dt);
   }
 
-  // Gradually scale hazard speed over time (capped at 1.5x to stay manageable)
-  const hazardSpeedScale = Math.min(1.5, 1 + elapsedTime * 0.015);
+  // Gradually scale hazard speed over time (capped at 2.0x for Phase 18 difficulty)
+  const hazardSpeedScale = Math.min(2.0, 1 + elapsedTime * 0.025);
 
   // Update moving hazards and check collision / zone-ability counters
   for (const hazard of hazards) {
@@ -454,7 +459,16 @@ function update(dt) {
 
   if (!levelComplete && !gameOver) {
     elapsedTime += dt;
-    timerDisplay.textContent = formatTime(elapsedTime);
+    const timeRemaining = Math.max(0, TIME_LIMIT - elapsedTime);
+    timerDisplay.textContent = formatTime(timeRemaining);
+    if (timeRemaining <= 15) {
+      timerDisplay.style.color = "#fca5a5";
+      timerDisplay.style.borderColor = "#ef4444";
+    }
+    if (timeRemaining === 0) {
+      gameOver = true;
+      gameOverReason = "Time's up!";
+    }
   }
 
   const allAbilitiesActivated = zones.every((z) => activatedAbilities.has(z.id));
@@ -962,7 +976,7 @@ function drawGameOver() {
   ctx.fillText("GAME OVER", ARENA.width / 2, ARENA.height / 2 - 14);
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "600 14px 'Segoe UI', sans-serif";
-  ctx.fillText("Hit by arena hazard • Press R to restart", ARENA.width / 2, ARENA.height / 2 + 20);
+  ctx.fillText(`${gameOverReason} • Press R to restart`, ARENA.width / 2, ARENA.height / 2 + 20);
   ctx.restore();
 }
 
