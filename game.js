@@ -110,6 +110,20 @@ const obstacles = [
   { type: "circle", x: 585, y: 368, radius: 20, color: "#f59e0b" },
 ];
 
+// Safe Zone where players can recover and plan their next move (pauses ability decay)
+const safeZone = {
+  id: "safe",
+  name: "SAFE ZONE",
+  x: 330,
+  y: 445,
+  width: 240,
+  height: 82,
+  fill: "rgba(20, 184, 166, 0.14)",
+  activeFill: "rgba(20, 184, 166, 0.28)",
+  stroke: "#14b8a6",
+  text: "#5eead4",
+};
+
 const zones = [
   {
     id: "crimson",
@@ -334,10 +348,15 @@ function update(dt) {
   }
 
   const activeZone = zones.find(isPlayerInZone);
+  const inSafeZone = isPlayerInZone(safeZone);
+
   if (activeZone) {
     player.activeAbility = activeZone.id;
     player.abilityTimeLeft = player.abilityDuration;
     player.abilityTimer += dt;
+  } else if (inSafeZone) {
+    // Pause ability countdown inside the Safe Zone so players can plan their next move
+    player.abilityTimer += dt * 0.5;
   } else if (player.abilityTimeLeft > 0) {
     player.abilityTimeLeft = Math.max(0, player.abilityTimeLeft - dt);
     player.abilityTimer += dt;
@@ -348,6 +367,32 @@ function update(dt) {
   }
 
   const abilityZone = zones.find((z) => z.id === player.activeAbility);
+
+  if (activeZone) {
+    zoneText.textContent = activeZone.name;
+    zoneDot.style.backgroundColor = activeZone.stroke;
+    zoneDot.style.boxShadow = `0 0 8px ${activeZone.stroke}`;
+    zoneIndicator.style.backgroundColor = activeZone.activeFill;
+    zoneIndicator.style.borderColor = activeZone.stroke;
+    zoneIndicator.style.color = activeZone.text;
+    zoneIndicator.style.boxShadow = `0 0 14px ${activeZone.stroke}`;
+  } else if (inSafeZone) {
+    zoneText.textContent = safeZone.name;
+    zoneDot.style.backgroundColor = safeZone.stroke;
+    zoneDot.style.boxShadow = `0 0 8px ${safeZone.stroke}`;
+    zoneIndicator.style.backgroundColor = safeZone.activeFill;
+    zoneIndicator.style.borderColor = safeZone.stroke;
+    zoneIndicator.style.color = safeZone.text;
+    zoneIndicator.style.boxShadow = `0 0 14px ${safeZone.stroke}`;
+  } else {
+    zoneText.textContent = "NEUTRAL";
+    zoneDot.style.backgroundColor = "#64748b";
+    zoneDot.style.boxShadow = "none";
+    zoneIndicator.style.backgroundColor = "#1e293b";
+    zoneIndicator.style.borderColor = "#334155";
+    zoneIndicator.style.color = "#cbd5e1";
+    zoneIndicator.style.boxShadow = "none";
+  }
 
   if (abilityZone) {
     if (abilityZone.id === "crimson") {
@@ -364,18 +409,11 @@ function update(dt) {
       player.glow = "#22c55e";
     }
 
-    const displayZone = activeZone || abilityZone;
-    zoneText.textContent = activeZone ? displayZone.name : "NEUTRAL";
-    zoneDot.style.backgroundColor = activeZone ? displayZone.stroke : "#64748b";
-    zoneDot.style.boxShadow = activeZone ? `0 0 8px ${displayZone.stroke}` : "none";
-    zoneIndicator.style.backgroundColor = activeZone ? displayZone.activeFill : "#1e293b";
-    zoneIndicator.style.borderColor = activeZone ? displayZone.stroke : "#334155";
-    zoneIndicator.style.color = activeZone ? displayZone.text : "#cbd5e1";
-    zoneIndicator.style.boxShadow = activeZone ? `0 0 14px ${displayZone.stroke}` : "none";
-
     const secondsLeft = player.abilityTimeLeft.toFixed(1);
     abilityText.textContent = activeZone
       ? abilityZone.ability
+      : inSafeZone
+      ? `${abilityZone.ability} (HOLD)`
       : `${abilityZone.ability} (${secondsLeft}s)`;
     abilityDot.style.backgroundColor = abilityZone.stroke;
     abilityDot.style.boxShadow = `0 0 8px ${abilityZone.stroke}`;
@@ -386,15 +424,7 @@ function update(dt) {
   } else {
     player.maxSpeed = player.baseMaxSpeed;
     player.accel = player.baseAccel;
-    player.glow = "#38bdf8";
-
-    zoneText.textContent = "NEUTRAL";
-    zoneDot.style.backgroundColor = "#64748b";
-    zoneDot.style.boxShadow = "none";
-    zoneIndicator.style.backgroundColor = "#1e293b";
-    zoneIndicator.style.borderColor = "#334155";
-    zoneIndicator.style.color = "#cbd5e1";
-    zoneIndicator.style.boxShadow = "none";
+    player.glow = inSafeZone ? safeZone.stroke : "#38bdf8";
 
     abilityText.textContent = "NONE";
     abilityDot.style.backgroundColor = "#64748b";
@@ -433,6 +463,36 @@ function drawGrid() {
     ARENA.width - ARENA.padding * 2,
     ARENA.height - ARENA.padding * 2
   );
+}
+
+function drawSafeZone() {
+  const active = isPlayerInZone(safeZone);
+  ctx.save();
+  ctx.fillStyle = active ? safeZone.activeFill : safeZone.fill;
+  ctx.strokeStyle = safeZone.stroke;
+  ctx.lineWidth = active ? 3 : 2;
+  ctx.setLineDash([8, 6]);
+
+  if (active) {
+    ctx.shadowColor = safeZone.stroke;
+    ctx.shadowBlur = 16;
+  }
+
+  ctx.beginPath();
+  ctx.roundRect(safeZone.x, safeZone.y, safeZone.width, safeZone.height, 14);
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = safeZone.text;
+  ctx.font = "700 13px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(safeZone.name, safeZone.x + safeZone.width / 2, safeZone.y + safeZone.height / 2 - 4);
+  ctx.fillStyle = "rgba(203, 213, 225, 0.78)";
+  ctx.font = "500 11px 'Segoe UI', sans-serif";
+  ctx.fillText("Ability timer paused • Plan next move", safeZone.x + safeZone.width / 2, safeZone.y + safeZone.height / 2 + 16);
+  ctx.restore();
 }
 
 function drawZones() {
@@ -603,6 +663,7 @@ function render() {
   ctx.clearRect(0, 0, ARENA.width, ARENA.height);
   drawGrid();
   drawZones();
+  drawSafeZone();
   drawGates();
   drawObstacles();
   drawPlayer();
