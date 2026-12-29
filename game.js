@@ -45,6 +45,7 @@ let gameOver = false;
 let score = 0;
 let elapsedTime = 0;
 let bonusAwarded = false;
+let hazardWarningTime = 2.2;
 const activatedAbilities = new Set();
 
 // Level 3 moving hazards countered by specific zone abilities
@@ -76,6 +77,7 @@ function resetGame() {
   levelComplete = false;
   gameOver = false;
   bonusAwarded = false;
+  hazardWarningTime = 2.2;
   activatedAbilities.clear();
   for (const gate of gateObstacles) {
     gate.cleared = false;
@@ -336,8 +338,14 @@ function update(dt) {
     player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   }
 
+  if (hazardWarningTime > 0) {
+    hazardWarningTime = Math.max(0, hazardWarningTime - dt);
+  }
+
   // Update moving hazards and check collision / zone-ability counters
   for (const hazard of hazards) {
+    if (hazardWarningTime > 0) continue;
+
     // GREEN ZONE (PULSE REGEN) slows nearby pulse-counter hazards
     const playerDist = Math.hypot(player.x - hazard.x, player.y - hazard.y);
     const speedFactor =
@@ -766,11 +774,35 @@ function drawAbilityChecklist() {
 }
 
 function drawHazards() {
+  const warningActive = hazardWarningTime > 0;
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
+
   for (const hazard of hazards) {
     ctx.save();
+
+    if (warningActive) {
+      // Draw telegraph travel lane across the arena
+      ctx.strokeStyle = hazard.color;
+      ctx.globalAlpha = 0.25 + pulse * 0.35;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(ARENA.padding, hazard.y);
+      ctx.lineTo(ARENA.width - ARENA.padding, hazard.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pulsing warning ring around hazard
+      ctx.globalAlpha = 0.5 + pulse * 0.5;
+      ctx.beginPath();
+      ctx.arc(hazard.x, hazard.y, hazard.radius + 8 + pulse * 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     ctx.shadowColor = hazard.color;
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = "rgba(244, 63, 94, 0.3)";
+    ctx.shadowBlur = warningActive ? 20 : 14;
+    ctx.fillStyle = warningActive ? "rgba(244, 63, 94, 0.22)" : "rgba(244, 63, 94, 0.3)";
     ctx.strokeStyle = hazard.color;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -779,10 +811,17 @@ function drawHazards() {
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    ctx.fillStyle = "#ffe4e6";
-    ctx.beginPath();
-    ctx.arc(hazard.x, hazard.y, 4, 0, Math.PI * 2);
-    ctx.fill();
+    if (warningActive) {
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "800 14px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", hazard.x, hazard.y + 5);
+    } else {
+      ctx.fillStyle = "#ffe4e6";
+      ctx.beginPath();
+      ctx.arc(hazard.x, hazard.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
