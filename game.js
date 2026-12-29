@@ -1,7 +1,11 @@
 const canvas = document.getElementById("arena-canvas");
 const ctx = canvas.getContext("2d");
 const zoneIndicator = document.getElementById("zone-indicator");
+const zoneDot = document.getElementById("zone-dot");
+const zoneText = document.getElementById("zone-text");
 const abilityIndicator = document.getElementById("ability-indicator");
+const abilityDot = document.getElementById("ability-dot");
+const abilityText = document.getElementById("ability-text");
 
 const ARENA = {
   width: canvas.width,
@@ -240,14 +244,20 @@ function update(dt) {
       player.glow = "#22c55e";
     }
 
-    zoneIndicator.textContent = activeZone.name;
-    zoneIndicator.style.backgroundColor = activeZone.stroke;
-    zoneIndicator.style.color = "#0b0e17";
+    zoneText.textContent = activeZone.name;
+    zoneDot.style.backgroundColor = activeZone.stroke;
+    zoneDot.style.boxShadow = `0 0 8px ${activeZone.stroke}`;
+    zoneIndicator.style.backgroundColor = activeZone.activeFill;
+    zoneIndicator.style.borderColor = activeZone.stroke;
+    zoneIndicator.style.color = activeZone.text;
     zoneIndicator.style.boxShadow = `0 0 14px ${activeZone.stroke}`;
 
-    abilityIndicator.textContent = activeZone.ability;
-    abilityIndicator.style.backgroundColor = activeZone.stroke;
-    abilityIndicator.style.color = "#0b0e17";
+    abilityText.textContent = activeZone.ability;
+    abilityDot.style.backgroundColor = activeZone.stroke;
+    abilityDot.style.boxShadow = `0 0 8px ${activeZone.stroke}`;
+    abilityIndicator.style.backgroundColor = activeZone.activeFill;
+    abilityIndicator.style.borderColor = activeZone.stroke;
+    abilityIndicator.style.color = activeZone.text;
     abilityIndicator.style.boxShadow = `0 0 14px ${activeZone.stroke}`;
   } else {
     player.activeAbility = null;
@@ -256,13 +266,19 @@ function update(dt) {
     player.accel = player.baseAccel;
     player.glow = "#38bdf8";
 
-    zoneIndicator.textContent = "NEUTRAL";
+    zoneText.textContent = "NEUTRAL";
+    zoneDot.style.backgroundColor = "#64748b";
+    zoneDot.style.boxShadow = "none";
     zoneIndicator.style.backgroundColor = "#1e293b";
+    zoneIndicator.style.borderColor = "#334155";
     zoneIndicator.style.color = "#cbd5e1";
     zoneIndicator.style.boxShadow = "none";
 
-    abilityIndicator.textContent = "NONE";
+    abilityText.textContent = "NONE";
+    abilityDot.style.backgroundColor = "#64748b";
+    abilityDot.style.boxShadow = "none";
     abilityIndicator.style.backgroundColor = "#1e293b";
+    abilityIndicator.style.borderColor = "#334155";
     abilityIndicator.style.color = "#cbd5e1";
     abilityIndicator.style.boxShadow = "none";
   }
