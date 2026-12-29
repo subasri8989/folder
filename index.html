@@ -3,107 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Arena Zones — Level 1: Zone Basics</title>
+  <title>Arena Zone — Level 1: Zone Basic (Phase 1)</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top HUD / Zone Hub -->
-    <header class="hud" id="hud" data-zone="neutral" aria-label="Zone status HUD">
-      <div class="hud-brand">
-        <div class="brand-title">ARENA <span>ZONES</span></div>
-        <div class="brand-level">LVL 1 · ZONE BASICS</div>
+  <main class="arena-shell">
+    <header class="hud">
+      <div class="hud-title">
+        <span class="badge">LEVEL 1</span>
+        <h1>ARENA ZONE</h1>
       </div>
-
-      <!-- Active Zone & Ability Hub -->
-      <div class="active-hub" id="activeHub">
-        <div class="zone-swatch" id="zoneSwatch" aria-hidden="true">
-          <span class="swatch-core"></span>
-        </div>
-        <div class="active-info">
-          <div class="active-label-row">
-            <span class="hub-tag">ACTIVE ZONE</span>
-            <span class="zone-name" id="activeZoneName">NEUTRAL</span>
-          </div>
-          <div class="ability-row">
-            <span class="ability-name" id="activeAbilityName">No Ability Active</span>
-            <span class="ability-desc" id="activeAbilityDesc">Move into a coloured zone</span>
-          </div>
-        </div>
-        <div class="ability-meter" aria-hidden="true">
-          <div class="ability-meter-fill" id="abilityMeterFill"></div>
-        </div>
+      <div class="hud-status">
+        <span class="status-label">ACTIVE ZONE:</span>
+        <span id="zone-indicator" class="zone-pill neutral">NEUTRAL</span>
       </div>
-
-      <!-- Three Zone Color Indicator Pills -->
-      <div class="zone-pills" role="status" aria-label="Arena zone indicators">
-        <div class="zone-pill" data-zone-pill="speed">
-          <span class="pill-dot"></span>
-          <div class="pill-text">
-            <strong>SPEED</strong>
-            <small>Turbo Dash</small>
-          </div>
-        </div>
-        <div class="zone-pill" data-zone-pill="shield">
-          <span class="pill-dot"></span>
-          <div class="pill-text">
-            <strong>SHIELD</strong>
-            <small>Aegis Guard</small>
-          </div>
-        </div>
-        <div class="zone-pill" data-zone-pill="pulse">
-          <span class="pill-dot"></span>
-          <div class="pill-text">
-            <strong>PULSE</strong>
-            <small>Magnet Pull</small>
-          </div>
-        </div>
-      </div>
-
-      <!-- Compact Score & Controls -->
-      <div class="hud-right">
-        <div class="stat-box">
-          <span class="stat-label">SCORE</span>
-          <span class="stat-value" id="scoreValue">0</span>
-        </div>
-        <button class="icon-btn" id="soundToggle" type="button" title="Toggle Sound (M)" aria-label="Toggle sound">
-          🔊
-        </button>
-        <button class="icon-btn" id="resetBtn" type="button" title="Reset Arena (R)" aria-label="Reset arena">
-          ↻
-        </button>
+      <div class="hud-controls">
+        <span>Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd></span>
       </div>
     </header>
 
-    <!-- Single-Screen 2D Arcade Arena -->
-    <main class="arena-stage">
-      <div class="canvas-frame" id="canvasFrame">
-        <canvas id="arenaCanvas" width="960" height="540" aria-label="Arena Zones 2D game canvas"></canvas>
-      </div>
-    </main>
-
-    <!-- Bottom Keycap Legend -->
-    <footer class="controls-bar">
-      <div class="control-group">
-        <span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
-        <span class="divider">or</span>
-        <span class="key-group"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
-        <span class="control-label">Move</span>
-      </div>
-      <div class="control-group">
-        <kbd class="key-wide">SPACE</kbd>
-        <span class="control-label" id="spaceHint">Zone Burst</span>
-      </div>
-      <div class="control-group">
-        <kbd>R</kbd>
-        <span class="control-label">Reset</span>
-      </div>
-      <div class="control-group">
-        <kbd>M</kbd>
-        <span class="control-label">Audio</span>
-      </div>
-    </footer>
-  </div>
+    <div class="canvas-frame">
+      <canvas id="arena-canvas" width="900" height="560"></canvas>
+    </div>
+  </main>
 
   <script src="game.js"></script>
 </body>
