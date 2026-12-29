@@ -840,19 +840,27 @@ function drawGates() {
 
 function drawLevelComplete() {
   if (!levelComplete) return;
+  const gemsCollected = collectibles.filter((item) => item.collected).length;
   ctx.save();
-  ctx.fillStyle = "rgba(11, 14, 23, 0.72)";
+  ctx.fillStyle = "rgba(11, 14, 23, 0.78)";
   ctx.fillRect(0, 0, ARENA.width, ARENA.height);
   ctx.fillStyle = "#22c55e";
   ctx.font = "800 32px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("LEVEL 2 COMPLETE!", ARENA.width / 2, ARENA.height / 2 - 18);
+  ctx.fillText("FINAL ARENA COMPLETE!", ARENA.width / 2, ARENA.height / 2 - 28);
   ctx.fillStyle = "#f8fafc";
   ctx.font = "700 18px 'Segoe UI', sans-serif";
-  ctx.fillText(`SCORE: ${score}  |  TIME: ${formatTime(elapsedTime)}`, ARENA.width / 2, ARENA.height / 2 + 16);
+  ctx.fillText(`SCORE: ${score}  |  TIME: ${formatTime(elapsedTime)}`, ARENA.width / 2, ARENA.height / 2 + 8);
+  ctx.fillStyle = "#93c5fd";
+  ctx.font = "600 14px 'Segoe UI', sans-serif";
+  ctx.fillText(
+    `HP: ${player.hp}/${player.maxHp}  |  GEMS: ${gemsCollected}/${collectibles.length}  |  SEQ: ${sequenceBonusAwarded ? "DONE" : "INCOMPLETE"}`,
+    ARENA.width / 2,
+    ARENA.height / 2 + 36
+  );
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "600 13px 'Segoe UI', sans-serif";
-  ctx.fillText("Press R to restart", ARENA.width / 2, ARENA.height / 2 + 44);
+  ctx.fillText("Press R to play again", ARENA.width / 2, ARENA.height / 2 + 66);
   ctx.restore();
 }
 
