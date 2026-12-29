@@ -6,6 +6,8 @@ const zoneText = document.getElementById("zone-text");
 const abilityIndicator = document.getElementById("ability-indicator");
 const abilityDot = document.getElementById("ability-dot");
 const abilityText = document.getElementById("ability-text");
+const scoreDisplay = document.getElementById("score-display");
+const timerDisplay = document.getElementById("timer-display");
 
 const ARENA = {
   width: canvas.width,
@@ -35,6 +37,35 @@ const player = {
 };
 
 let levelComplete = false;
+let score = 0;
+let elapsedTime = 0;
+let bonusAwarded = false;
+
+function formatTime(seconds) {
+  const total = Math.floor(seconds);
+  const mins = String(Math.floor(total / 60)).padStart(2, "0");
+  const secs = String(total % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+function resetGame() {
+  player.x = ARENA.width / 2;
+  player.y = ARENA.height / 2 + 150;
+  player.vx = 0;
+  player.vy = 0;
+  player.activeAbility = null;
+  player.abilityTimer = 0;
+  player.abilityTimeLeft = 0;
+  score = 0;
+  elapsedTime = 0;
+  levelComplete = false;
+  bonusAwarded = false;
+  for (const gate of gateObstacles) {
+    gate.cleared = false;
+  }
+  scoreDisplay.textContent = "0";
+  timerDisplay.textContent = "00:00";
+}
 
 // Level 2 zone-gated obstacles (require switching between arena zones to progress)
 const gateObstacles = [
@@ -125,6 +156,10 @@ const keys = new Set();
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (key === "r" && levelComplete) {
+    resetGame();
+    return;
+  }
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
     event.preventDefault();
     keys.add(key);
@@ -255,13 +290,26 @@ function update(dt) {
     if (touching) {
       if (player.activeAbility === gate.required) {
         gate.cleared = true;
+        score += 100;
+        scoreDisplay.textContent = String(score);
       } else {
         resolveRectCollision(player.x, player.y, player.radius, gate);
       }
     }
   }
 
+  if (!levelComplete) {
+    elapsedTime += dt;
+    timerDisplay.textContent = formatTime(elapsedTime);
+  }
+
   levelComplete = gateObstacles.every((gate) => gate.cleared);
+  if (levelComplete && !bonusAwarded) {
+    bonusAwarded = true;
+    const timeBonus = Math.max(0, Math.round(300 - elapsedTime * 10));
+    score += timeBonus;
+    scoreDisplay.textContent = String(score);
+  }
 
   // Smooth arena boundary clamping
   const minX = ARENA.padding + player.radius;
@@ -541,10 +589,13 @@ function drawLevelComplete() {
   ctx.fillStyle = "#22c55e";
   ctx.font = "800 32px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("LEVEL 2 COMPLETE!", ARENA.width / 2, ARENA.height / 2 - 6);
+  ctx.fillText("LEVEL 2 COMPLETE!", ARENA.width / 2, ARENA.height / 2 - 18);
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "700 18px 'Segoe UI', sans-serif";
+  ctx.fillText(`SCORE: ${score}  |  TIME: ${formatTime(elapsedTime)}`, ARENA.width / 2, ARENA.height / 2 + 16);
   ctx.fillStyle = "#cbd5e1";
-  ctx.font = "600 14px 'Segoe UI', sans-serif";
-  ctx.fillText("All zone gates cleared by switching abilities.", ARENA.width / 2, ARENA.height / 2 + 24);
+  ctx.font = "600 13px 'Segoe UI', sans-serif";
+  ctx.fillText("Press R to restart", ARENA.width / 2, ARENA.height / 2 + 44);
   ctx.restore();
 }
 
