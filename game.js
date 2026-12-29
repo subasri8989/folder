@@ -48,11 +48,13 @@ let bonusAwarded = false;
 let hazardWarningTime = 2.2;
 const activatedAbilities = new Set();
 
-// Level 3 moving hazards countered by specific zone abilities
+// Level 3 & 4 moving hazards combining multiple movement patterns countered by specific zone abilities
 const hazards = [
-  { id: "speed-drone", counter: "crimson", label: "SPEED", x: 180, y: 265, radius: 14, vx: 210, vy: 0, color: "#ef4444", damage: 20 },
-  { id: "shield-orb", counter: "cobalt", label: "SHIELD", x: 720, y: 315, radius: 15, vx: -170, vy: 0, color: "#3b82f6", damage: 20 },
-  { id: "pulse-sweeper", counter: "emerald", label: "PULSE", x: 450, y: 415, radius: 14, vx: 140, vy: 0, color: "#22c55e", damage: 20 },
+  { id: "speed-drone", pattern: "horizontal", counter: "crimson", label: "SPEED", x: 180, y: 265, baseY: 265, radius: 14, vx: 210, vy: 0, color: "#ef4444", damage: 20 },
+  { id: "shield-orb", pattern: "horizontal", counter: "cobalt", label: "SHIELD", x: 720, y: 315, baseY: 315, radius: 15, vx: -170, vy: 0, color: "#3b82f6", damage: 20 },
+  { id: "pulse-sweeper", pattern: "wave", counter: "emerald", label: "PULSE", x: 450, y: 415, baseY: 415, radius: 14, vx: 140, vy: 0, color: "#22c55e", damage: 20 },
+  { id: "vertical-red", pattern: "vertical", counter: "crimson", label: "SPEED", x: 315, y: 180, baseY: 180, radius: 13, vx: 0, vy: 155, color: "#ef4444", damage: 20 },
+  { id: "vertical-blue", pattern: "vertical", counter: "cobalt", label: "SHIELD", x: 585, y: 420, baseY: 420, radius: 13, vx: 0, vy: -155, color: "#3b82f6", damage: 20 },
 ];
 
 function formatTime(seconds) {
@@ -359,7 +361,19 @@ function update(dt) {
     hazard.x += hazard.vx * speedFactor * dt;
     hazard.y += hazard.vy * speedFactor * dt;
 
-    if (hazard.x - hazard.radius < ARENA.padding) {
+    if (hazard.pattern === "wave") {
+      hazard.y = hazard.baseY + Math.sin(elapsedTime * 3.2) * 26;
+    }
+
+    if (hazard.pattern === "vertical") {
+      if (hazard.y - hazard.radius < ARENA.padding) {
+        hazard.y = ARENA.padding + hazard.radius;
+        hazard.vy = Math.abs(hazard.vy);
+      } else if (hazard.y + hazard.radius > ARENA.height - ARENA.padding) {
+        hazard.y = ARENA.height - ARENA.padding - hazard.radius;
+        hazard.vy = -Math.abs(hazard.vy);
+      }
+    } else if (hazard.x - hazard.radius < ARENA.padding) {
       hazard.x = ARENA.padding + hazard.radius;
       hazard.vx = Math.abs(hazard.vx);
     } else if (hazard.x + hazard.radius > ARENA.width - ARENA.padding) {
