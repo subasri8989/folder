@@ -23,9 +23,10 @@ body {
 
 .hud {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 10px 16px;
   background: rgba(18, 24, 42, 0.9);
   border: 1px solid rgba(120, 150, 255, 0.25);
@@ -222,6 +223,8 @@ kbd {
 
 #arena-canvas {
   display: block;
+  max-width: 100%;
+  height: auto;
   background: #0d1220;
   border-radius: 10px;
 }

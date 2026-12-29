@@ -49,6 +49,28 @@ const player = {
   invulnTimer: 0,
 };
 
+// Lightweight Web Audio synthesizer for crisp arcade sound effects (zero external assets)
+let audioCtx = null;
+function playTone(freq, duration = 0.12, type = "sine", volume = 0.08) {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {
+    // Ignore audio errors if browser blocks autoplay
+  }
+}
+
 const MAX_LEVEL = 5;
 let currentLevel = 5;
 const TIME_LIMIT = 60;
@@ -152,6 +174,14 @@ function showEndScreen(isWin) {
   endHp.textContent = `${player.hp}/${player.maxHp}`;
   nextLevelBtn.classList.toggle("hidden", !(isWin && currentLevel < MAX_LEVEL));
   endOverlay.classList.remove("hidden");
+  if (isWin) {
+    playTone(523, 0.14, "triangle", 0.09);
+    setTimeout(() => playTone(659, 0.18, "triangle", 0.09), 110);
+    setTimeout(() => playTone(784, 0.28, "triangle", 0.1), 230);
+  } else {
+    playTone(220, 0.22, "sawtooth", 0.08);
+    setTimeout(() => playTone(150, 0.3, "sawtooth", 0.08), 160);
+  }
 }
 
 restartBtn.addEventListener("click", () => {
@@ -404,6 +434,7 @@ function update(dt) {
         gate.cleared = true;
         score += 100;
         scoreDisplay.textContent = String(score);
+        playTone(587, 0.14, "triangle", 0.08);
       } else {
         resolveRectCollision(player.x, player.y, player.radius, gate);
       }
@@ -420,6 +451,7 @@ function update(dt) {
       item.collected = true;
       score += item.value;
       scoreDisplay.textContent = String(score);
+      playTone(880, 0.12, "sine", 0.08);
     }
   }
 
@@ -494,6 +526,7 @@ function update(dt) {
           hpDisplay.textContent = String(player.hp);
           hpDisplay.style.color = player.hp <= 40 ? "#fca5a5" : "#cbd5e1";
           hpDisplay.style.borderColor = player.hp <= 40 ? "#ef4444" : "#334155";
+          playTone(170, 0.16, "square", 0.07);
           if (player.hp === 0) {
             gameOver = true;
           }
